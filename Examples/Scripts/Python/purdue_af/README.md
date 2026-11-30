@@ -152,6 +152,12 @@ local0 = r*phi around the wire, sigma 0.1 mm; local1 = along the wire,
 sigma 10 mm; both clipped at 3 sigma). These widths are placeholders --
 edit the three muon entries at the end of that file to change them.
 
+Each job also writes `detectors.csv` (with the small `layer-volumes.csv` and
+`surface-grids.csv`): the position, orientation and bounds of every surface,
+keyed by `geometry_id`, which tools need to interpret hits and measurements.
+The geometry is identical for every event and every job, so it is written
+once per job rather than per event (~18 MB, ~1 MB gzipped).
+
 At PU200 this runs at roughly 1.75 s/event (measured on a 4-core worker),
 so size the worker count and `--n-jobs`/`--events-per-job` split to the
 time and compute budget available before launching a full run.

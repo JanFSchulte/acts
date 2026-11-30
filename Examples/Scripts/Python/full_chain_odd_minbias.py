@@ -341,6 +341,20 @@ addDigitization(
     rnd=rnd,
 )
 
+if args.output_csv:
+    # detectors.csv (plus the small layer-volumes.csv / surface-grids.csv):
+    # position, orientation and bounds of every surface, needed to interpret
+    # hits and measurements. The geometry is the same for every event, so it
+    # is written once, at the end of the run.
+    s.addWriter(
+        acts.examples.CsvTrackingGeometryWriter(
+            level=acts.logging.INFO,
+            trackingGeometry=trackingGeometry,
+            outputDir=str(outputDir),
+            writePerEvent=False,
+        )
+    )
+
 addDigiParticleSelection(
     s,
     ParticleSelectorConfig(

@@ -12,8 +12,8 @@ Per event this keeps
     hit there, plus every particle of the signal vertex (SIGNAL_PV), which
     downstream code uses to find the tau3mu muons,
 and drops cells.csv (unused by smearing digitization) and the
-reconstruction outputs (seeds, tracks). Anything else (timing.csv, ...) is
-kept unchanged. Events whose particles_simulated.csv is empty (rejected by
+reconstruction outputs (seeds, tracks). Anything else (timing.csv, the
+run-level detectors.csv geometry, ...) is kept unchanged. Events whose particles_simulated.csv is empty (rejected by
 the tau3mu filter) are dropped altogether. Standard library only, so it runs
 under the LCG view's python3.11 on a worker as well as anywhere else.
 
