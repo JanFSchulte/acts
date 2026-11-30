@@ -184,7 +184,9 @@ oddMaterialMap = (
 oddDigiConfig = (
     args.digi_config
     if args.digi_config
-    else actsDir / "Examples/Configs/odd-digi-smearing-config.json"
+    # The ODD tracker smearing config plus Gaussian smearing of the
+    # muon-system drift tubes (volumes 4, 36, 37).
+    else actsDir / "Examples/Configs/odd-muon-digi-smearing-config.json"
 )
 
 oddSeedingSel = actsDir / "Examples/Configs/odd-seeding-config.json"

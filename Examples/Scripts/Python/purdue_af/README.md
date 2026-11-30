@@ -131,15 +131,26 @@ across a Dask Gateway cluster on Kubernetes. Each task runs
    FPEs never match, and a single harmless underflow in Fatras would fail an
    entire job ("Encountered 1 unmasked FPEs").
 
-Output is slimmed for muon-system studies: only hits in the muon-system
-volumes (4, 36, 37) are kept, the particle tables keep only particles that
-hit them plus the signal vertex, digitization output is dropped,
-reconstruction is off, and the tar is gzipped -- about 25x smaller than the
-full CSV output. `full_chain_odd_tau3mu.py` and `full_chain_odd_minbias.py`
-do this themselves (`--muon-system-only`, on by default; pass
+Output is slimmed for muon-system studies: only hits and measurements in
+the muon-system volumes (4, 36, 37) are kept, with
+`measurement-simhit-map.csv` renumbered to point at the rows of the slimmed
+`measurements.csv`/`hits.csv`; the particle tables keep only particles that
+hit them plus the signal vertex; `cells.csv` and reconstruction are off; and
+the tar is gzipped -- about 1.3 MB per event, ~13x smaller than the full CSV
+output. `full_chain_odd_tau3mu.py` and `full_chain_odd_minbias.py` do this
+themselves (`--muon-system-only`, on by default; pass
 `--no-muon-system-only` for the full output) via `../muon_system_slim.py`,
 which can also slim an existing production tar
 (`muon_system_slim.py tar <in.tar> <out.tar.gz>`).
+
+Hits are the simulation truth: where a particle crossed a sensitive
+surface. Measurements are what digitization makes of them, and only exist
+for volumes in the digitization config. Both scripts default to
+`Examples/Configs/odd-muon-digi-smearing-config.json`: the ODD tracker
+config plus Gaussian smearing of the muon drift tubes (cylinder surfaces;
+local0 = r*phi around the wire, sigma 0.1 mm; local1 = along the wire,
+sigma 10 mm; both clipped at 3 sigma). These widths are placeholders --
+edit the three muon entries at the end of that file to change them.
 
 At PU200 this runs at roughly 1.75 s/event (measured on a 4-core worker),
 so size the worker count and `--n-jobs`/`--events-per-job` split to the
