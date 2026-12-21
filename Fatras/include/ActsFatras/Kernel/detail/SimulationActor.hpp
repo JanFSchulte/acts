@@ -239,8 +239,10 @@ struct SimulationActor {
   void armPointLikeInteractions(const Particle &particle,
                                 result_type &result) const {
     auto selection = interactions.armPointLike(*generator, particle);
-    result.x0Limit = selection.x0Limit;
-    result.l0Limit = selection.l0Limit;
+    // the processes generate limits relative to the current particle state, but
+    // they are compared to the accumulated material
+    result.x0Limit = particle.pathInX0() + selection.x0Limit;
+    result.l0Limit = particle.pathInL0() + selection.l0Limit;
     result.x0Process = selection.x0Process;
     result.l0Process = selection.l0Process;
   }

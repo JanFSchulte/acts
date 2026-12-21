@@ -267,6 +267,7 @@ inline std::array<Particle, 2> PhotonConversion::generateChildren(
   const Acts::Vector3 vtmp =
       photon.fourMomentum().template segment<3>(Acts::eMom0) -
       momentum1 * childDirection;
+  const Acts::Vector3 child2Direction = vtmp.normalized();
   const double momentum2 = vtmp.norm();
 
   // The daughter particles are created with the explicit electron mass used in
@@ -284,7 +285,7 @@ inline std::array<Particle, 2> PhotonConversion::generateChildren(
       Particle(photon.particleId().makeDescendant(1), Acts::ePositron, 1_e,
                kElectronMass)
           .setPosition4(photon.fourPosition())
-          .setDirection(childDirection)
+          .setDirection(child2Direction)
           .setAbsoluteMomentum(momentum2)
           .setProcess(ProcessType::ePhotonConversion)
           .setReferenceSurface(photon.referenceSurface()),

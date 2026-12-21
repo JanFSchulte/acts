@@ -31,7 +31,7 @@ struct HadronicAbsorption {
   ///
   /// @param [in, out] generator The random number generator
   /// @param [in] particle The particle about to propagate
-  /// @return Absolute (accumulated) X0 and L0 limits
+  /// @return X0 and L0 limits relative to the material already passed
   template <typename generator_t>
   std::pair<double, double> generatePathLimits(generator_t &generator,
                                                const Particle &particle) const {
@@ -40,7 +40,7 @@ struct HadronicAbsorption {
       return {kNoLimit, kNoLimit};
     }
     std::exponential_distribution<double> freePathInL0(1.);
-    return {kNoLimit, particle.pathInL0() + freePathInL0(generator)};
+    return {kNoLimit, freePathInL0(generator)};
   }
 
   /// Absorb the hadron: its momentum is set to zero, so the process's output
