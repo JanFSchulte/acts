@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstdlib>
+#include <limits>
 
 namespace ActsFatras::detail {
 
@@ -52,6 +54,10 @@ struct SimulationActor {
 
   /// Relative tolerance of the particles proper time limit
   double properTimeRelativeTolerance = 1e-3;
+  /// Electromagnetic containment: electrons, positrons and photons created
+  /// within a single material slab at least this thick (in radiation
+  /// lengths) are dropped. Infinite, i.e. disabled, by default.
+  double emContainmentMinX0 = std::numeric_limits<double>::infinity();
 
   /// Simulate the interaction with a single surface.
   ///
@@ -250,8 +256,35 @@ struct SimulationActor {
   /// Run the interaction simulation for the given material.
   ///
   /// Simulate all continuous processes and at most one point-like process
-  /// within the material.
+  /// within the material, then apply the electromagnetic containment.
+  ///
+  /// Secondaries start their own propagation at this surface and never see
+  /// the rest of the slab they were created in. For a slab standing in for a
+  /// whole calorimeter (tens of radiation lengths) that lets e.g. the
+  /// electrons of a photon conversion escape a shower that would have
+  /// absorbed them; emContainmentMinX0 drops them instead.
   void interact(const Acts::MaterialSlab &slab, result_type &result) const {
+    const std::size_t nGenerated = result.generatedParticles.size();
+    interactWithSlab(slab, result);
+    if (slab.thicknessInX0() < emContainmentMinX0) {
+      return;
+    }
+    auto isElectroMagnetic = [](const Particle &particle) {
+      const auto absPdg = std::abs(static_cast<int>(particle.pdg()));
+      return absPdg == static_cast<int>(Acts::PdgParticle::eElectron) ||
+             absPdg == static_cast<int>(Acts::PdgParticle::eGamma);
+    };
+    auto &generated = result.generatedParticles;
+    generated.erase(
+        std::remove_if(generated.begin() + nGenerated, generated.end(),
+                       isElectroMagnetic),
+        generated.end());
+  }
+
+  /// Simulate all continuous processes and at most one point-like process
+  /// within the material.
+  void interactWithSlab(const Acts::MaterialSlab &slab,
+                        result_type &result) const {
     // run the continuous processes over a fraction of the material. returns
     // true on break condition (same as the underlying physics lists).
     auto runContinuousPartial = [&, this](float fraction) {

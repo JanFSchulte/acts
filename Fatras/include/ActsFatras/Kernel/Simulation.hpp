@@ -41,6 +41,9 @@ struct SingleParticleSimulation {
   double maxStepSize = std::numeric_limits<double>::max();
   /// Absolute maximum path length
   double pathLimit = std::numeric_limits<double>::max();
+  /// Drop e+-/photons created within material slabs at least this many
+  /// radiation lengths thick (see SimulationActor). Disabled by default.
+  double emContainmentMinX0 = std::numeric_limits<double>::infinity();
   /// Decay module.
   decay_t decay;
   /// Interaction list containing the simulated interactions.
@@ -88,6 +91,7 @@ struct SingleParticleSimulation {
     actor.interactions = interactions;
     actor.selectHitSurface = selectHitSurface;
     actor.initialParticle = particle;
+    actor.emContainmentMinX0 = emContainmentMinX0;
 
     if (particle.hasReferenceSurface()) {
       auto result = propagator.propagate(

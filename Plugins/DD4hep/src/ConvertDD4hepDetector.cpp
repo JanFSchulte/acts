@@ -30,6 +30,7 @@
 #include <cmath>
 #include <list>
 #include <numbers>
+#include <optional>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -38,7 +39,10 @@
 #include "DD4hep/DetType.h"
 #include "DDRec/DetectorData.h"
 #include "TGeoManager.h"
+#include "TGeoNode.h"
 #include "TGeoPgon.h"
+#include "TGeoShapeAssembly.h"
+#include "TGeoVolume.h"
 
 namespace Acts {
 
@@ -409,53 +413,121 @@ std::shared_ptr<const Acts::CylinderVolumeBuilder> Acts::volumeBuilder_dd4hep(
     // get the dimensions of the volume
     TGeoShape* geoShape =
         subDetector.placement().ptr()->GetVolume()->GetShape();
-    double rMin = 0.;
-    double rMax = 0.;
-    double halfZ = 0.;
-    if (auto* tube = dynamic_cast<TGeoTubeSeg*>(geoShape); tube != nullptr) {
-      // get the dimension of TGeo and convert lengths
-      rMin = tube->GetRmin() * UnitConstants::cm - layerEnvelopeR;
-      rMax = tube->GetRmax() * UnitConstants::cm + layerEnvelopeR;
-      halfZ = tube->GetDz() * UnitConstants::cm + layerEnvelopeZ;
-    } else if (auto* pgon = dynamic_cast<TGeoPgon*>(geoShape);
-               pgon != nullptr && pgon->GetNz() == 2 &&
-               pgon->GetRmin(0) == pgon->GetRmin(1) &&
-               pgon->GetRmax(0) == pgon->GetRmax(1)) {
-      // A regular polyhedron of constant cross section, e.g. a calorimeter
-      // barrel: TGeoPgon radii are distances to the flat faces, so the
-      // enclosing cylinder reaches out to the corners at rmax / cos(pi/n).
-      double cornerScale = 1. / std::cos(std::numbers::pi / pgon->GetNedges());
-      rMin = pgon->GetRmin(0) * UnitConstants::cm - layerEnvelopeR;
-      rMax = pgon->GetRmax(0) * cornerScale * UnitConstants::cm + layerEnvelopeR;
-      halfZ = 0.5 * (pgon->GetZ(1) - pgon->GetZ(0)) * UnitConstants::cm +
-              layerEnvelopeZ;
-    } else {
-      throw std::logic_error(
-          "Cylinder has wrong shape - needs to be TGeoTubeSeg or a regular "
-          "TGeoPgon!");
-    }
-    ACTS_VERBOSE(
-        "Extracting cylindrical volume bounds ( rmin / rmax / "
-        "halfZ )=  ( "
-        << rMin << " / " << rMax << " / " << halfZ << " )");
 
-    std::shared_ptr<ISurfaceMaterial> plMaterial = nullptr;
-    if (getParamOr<bool>("layer_material", subDetector, false)) {
-      // get the possible material of the surrounding volume
-      ACTS_VERBOSE("--> adding layer material at 'representing'");
-      plMaterial = createProtoMaterial(
-          getParams(subDetector), "layer_material_representing",
-          {{"binPhi", closed}, {"binZ", open}}, logger);
-    }
+    // Cylindrical extent (rmin, rmax, half length) of a tube, or of a regular
+    // polyhedron of constant cross section (e.g. a calorimeter): TGeoPgon radii
+    // are distances to the flat faces, so the enclosing cylinder reaches out
+    // to the corners at rmax / cos(pi/n).
+    struct Extent {
+      double rMin = 0.;
+      double rMax = 0.;
+      double halfZ = 0.;
+    };
+    auto cylindricalExtent = [](TGeoShape* shape) -> std::optional<Extent> {
+      if (auto* tube = dynamic_cast<TGeoTubeSeg*>(shape); tube != nullptr) {
+        return Extent{tube->GetRmin() * UnitConstants::cm,
+                      tube->GetRmax() * UnitConstants::cm,
+                      tube->GetDz() * UnitConstants::cm};
+      }
+      if (auto* pgon = dynamic_cast<TGeoPgon*>(shape);
+          pgon != nullptr && pgon->GetNz() == 2 &&
+          pgon->GetRmin(0) == pgon->GetRmin(1) &&
+          pgon->GetRmax(0) == pgon->GetRmax(1)) {
+        double cornerScale =
+            1. / std::cos(std::numbers::pi / pgon->GetNedges());
+        return Extent{pgon->GetRmin(0) * UnitConstants::cm,
+                      pgon->GetRmax(0) * cornerScale * UnitConstants::cm,
+                      0.5 * (pgon->GetZ(1) - pgon->GetZ(0)) * UnitConstants::cm};
+      }
+      return std::nullopt;
+    };
 
     // configure the passive layer builder
     PassiveLayerBuilder::Config plbConfig;
     plbConfig.layerIdentification = subDetector.name();
-    plbConfig.centralLayerRadii = std::vector<double>(1, 0.5 * (rMax + rMin));
-    plbConfig.centralLayerHalflengthZ = std::vector<double>(1, halfZ);
-    plbConfig.centralLayerThickness =
-        std::vector<double>(1, std::abs(rMax - rMin));
-    plbConfig.centralLayerMaterial = {plMaterial};
+
+    // A pair of endcaps: an assembly of two halves, the same tube/polyhedron
+    // placed at +z and -z (e.g. the ODD calorimeter endcaps).
+    std::optional<Extent> endcapHalf;
+    double endcapCenterZ = 0.;
+    if (dynamic_cast<TGeoShapeAssembly*>(geoShape) != nullptr) {
+      TGeoVolume* assembly = subDetector.placement().ptr()->GetVolume();
+      if (assembly->GetNdaughters() == 2) {
+        TGeoNode* nodeA = assembly->GetNode(0);
+        TGeoNode* nodeB = assembly->GetNode(1);
+        auto halfA = cylindricalExtent(nodeA->GetVolume()->GetShape());
+        auto halfB = cylindricalExtent(nodeB->GetVolume()->GetShape());
+        const double* tA = nodeA->GetMatrix()->GetTranslation();
+        const double* tB = nodeB->GetMatrix()->GetTranslation();
+        if (halfA && halfB && halfA->rMin == halfB->rMin &&
+            halfA->rMax == halfB->rMax && halfA->halfZ == halfB->halfZ &&
+            tA[0] == 0. && tA[1] == 0. && tB[0] == 0. && tB[1] == 0. &&
+            tA[2] == -tB[2] && tA[2] != 0.) {
+          endcapHalf = halfA;
+          endcapCenterZ = std::abs(tA[2]) * UnitConstants::cm;
+        }
+      }
+      if (!endcapHalf) {
+        throw std::logic_error(
+            std::string("Passive endcap assembly must hold two identical "
+                        "tube/polyhedron halves mirrored in z: ") +
+            subDetector.name());
+      }
+    }
+    if (endcapHalf) {
+      // Build passive_layer_discs (default 1) disc layers per side, evenly
+      // spread over the endcap's z range, so mapped material keeps its depth
+      // profile.
+      const int nDiscs =
+          std::max(1, getParamOr<int>("passive_layer_discs", subDetector, 1));
+      const double zMin = endcapCenterZ - endcapHalf->halfZ;
+      const double zMax = endcapCenterZ + endcapHalf->halfZ;
+      const double sliceZ = (zMax - zMin) / nDiscs;
+      ACTS_VERBOSE("Extracting endcap pair ( rmin / rmax / zmin / zmax ) = ( "
+                   << endcapHalf->rMin << " / " << endcapHalf->rMax << " / "
+                   << zMin << " / " << zMax << " ), " << nDiscs
+                   << " disc layer(s) per side");
+      for (int i = 0; i < nDiscs; ++i) {
+        plbConfig.posnegLayerPositionZ.push_back(zMin + (i + 0.5) * sliceZ);
+        plbConfig.posnegLayerRmin.push_back(endcapHalf->rMin - layerEnvelopeR);
+        plbConfig.posnegLayerRmax.push_back(endcapHalf->rMax + layerEnvelopeR);
+        // half the slice, so neighbouring discs keep a gap: layers that
+        // touch or overlap corrupt the navigation
+        plbConfig.posnegLayerThickness.push_back(0.5 * sliceZ);
+      }
+    } else {
+      auto extent = cylindricalExtent(geoShape);
+      if (!extent) {
+        throw std::logic_error(
+            std::string("Cylinder has wrong shape - needs to be TGeoTubeSeg, "
+                        "a regular TGeoPgon or (for endcaps) an assembly of "
+                        "two of them, got ") +
+            geoShape->ClassName() + " for " + subDetector.name());
+      }
+      // get the dimension of TGeo and convert lengths
+      double rMin = extent->rMin - layerEnvelopeR;
+      double rMax = extent->rMax + layerEnvelopeR;
+      double halfZ = extent->halfZ + layerEnvelopeZ;
+      ACTS_VERBOSE(
+          "Extracting cylindrical volume bounds ( rmin / rmax / "
+          "halfZ )=  ( "
+          << rMin << " / " << rMax << " / " << halfZ << " )");
+
+      std::shared_ptr<ISurfaceMaterial> plMaterial = nullptr;
+      if (getParamOr<bool>("layer_material", subDetector, false)) {
+        // get the possible material of the surrounding volume
+        ACTS_VERBOSE("--> adding layer material at 'representing'");
+        plMaterial = createProtoMaterial(
+            getParams(subDetector), "layer_material_representing",
+            {{"binPhi", closed}, {"binZ", open}}, logger);
+      }
+
+      plbConfig.centralLayerRadii = std::vector<double>(1, 0.5 * (rMax + rMin));
+      plbConfig.centralLayerHalflengthZ = std::vector<double>(1, halfZ);
+      plbConfig.centralLayerThickness =
+          std::vector<double>(1, std::abs(rMax - rMin));
+      plbConfig.centralLayerMaterial = {plMaterial};
+    }
     auto pcLayerBuilder = std::make_shared<const PassiveLayerBuilder>(
         plbConfig, logger.clone(std::string("D2A_PL:") + subDetector.name()));
 

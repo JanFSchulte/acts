@@ -142,6 +142,16 @@ parser.add_argument(
     action=argparse.BooleanOptionalAction,
 )
 parser.add_argument(
+    "--em-containment-x0",
+    help="Drop e+-/photons created within a material slab at least this many "
+    "radiation lengths thick: each calorimeter is collapsed onto a few "
+    "surfaces, and Fatras starts secondaries on a surface without the rest of "
+    "its material, so e.g. conversion electrons would otherwise escape the "
+    "calorimeter (inf disables)",
+    type=float,
+    default=10.0,
+)
+parser.add_argument(
     "--muon-system-only",
     help="Slim the CSV output to muon-system hits and the particles behind "
     "them, dropping tracker hits and digitization output (see "
@@ -191,7 +201,7 @@ oddDigiConfig = (
     args.digi_config
     if args.digi_config
     # The ODD tracker smearing config plus Gaussian smearing of the
-    # muon-system drift tubes (volumes 4, 46, 47).
+    # muon-system drift tubes (volumes 4, 52, 53).
     else actsDir / "Examples/Configs/odd-muon-digi-smearing-config.json"
 )
 
@@ -338,6 +348,7 @@ else:
             field,
             enableInteractions=True,
             hadronicAbsorption=args.hadronic_absorption,
+            emContainmentMinX0=args.em_containment_x0,
             outputDirRoot=outputDir if args.output_root else None,
             outputDirCsv=outputDir if args.output_csv else None,
             outputDirObj=outputDir if args.output_obj else None,

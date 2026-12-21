@@ -38,8 +38,8 @@ void addExampleAlgorithms(Context& ctx) {
       outputParticles, outputSimHits, randomNumbers, trackingGeometry,
       magneticField, pMin, emScattering, emEnergyLossIonisation,
       emEnergyLossRadiation, emPhotonConversion, hadronicAbsorption,
-      generateHitsOnSensitive,
-      generateHitsOnMaterial, generateHitsOnPassive, averageHitsPerParticle);
+      emContainmentMinX0, generateHitsOnSensitive, generateHitsOnMaterial,
+      generateHitsOnPassive, averageHitsPerParticle);
 
   ACTS_PYTHON_DECLARE_ALGORITHM(ActsExamples::ParticlesPrinter, mex,
                                 "ParticlesPrinter", inputParticles);

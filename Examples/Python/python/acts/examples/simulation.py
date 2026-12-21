@@ -464,6 +464,7 @@ def addFatras(
     rnd: acts.examples.RandomNumbers,
     enableInteractions: bool = True,
     hadronicAbsorption: bool = False,
+    emContainmentMinX0: Optional[float] = None,
     pMin: Optional[float] = None,
     inputParticles: str = "particles_generated_selected",
     outputParticles: str = "particles_simulated",
@@ -486,6 +487,8 @@ def addFatras(
     enableInteractions : Enable the particle interactions in the simulation
     hadronicAbsorption : Absorb hadrons after an exponential path in nuclear
         interaction lengths (no nuclear interactions otherwise)
+    emContainmentMinX0 : Drop e+-/photons created within material slabs at
+        least this many radiation lengths thick (None: disabled)
     pMin : Minimum monmentum of particles simulated by FATRAS
     outputDirCsv : Path|str, path, None
         the output folder for the Csv output, None triggers no output
@@ -512,6 +515,7 @@ def addFatras(
             emEnergyLossRadiation=enableInteractions,
             emPhotonConversion=enableInteractions,
             hadronicAbsorption=hadronicAbsorption,
+            emContainmentMinX0=emContainmentMinX0,
             pMin=pMin,
         )
     )

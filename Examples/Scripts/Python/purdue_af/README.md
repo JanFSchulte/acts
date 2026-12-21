@@ -132,7 +132,7 @@ across a Dask Gateway cluster on Kubernetes. Each task runs
    entire job ("Encountered 1 unmasked FPEs").
 
 Output is slimmed for muon-system studies: only hits and measurements in
-the muon-system volumes (4, 46, 47) are kept, with
+the muon-system volumes (4, 52, 53) are kept, with
 `measurement-simhit-map.csv` renumbered to point at the rows of the slimmed
 `measurements.csv`/`hits.csv`; the particle tables keep only particles that
 hit them plus the signal vertex; `cells.csv` and reconstruction are off; and
@@ -197,9 +197,15 @@ hadron is absorbed after an exponentially distributed path in nuclear
 interaction lengths, without secondaries. With it, no hadrons reach the muon
 system (the barrel calorimeter is ~11 interaction lengths).
 
-Known artifact: each calorimeter is collapsed onto one material surface (the
-HCal endcap onto the disc at |z| = 5326 mm), and Fatras starts the e+e- pair
-of a photon conversion *at* that surface without the rest of its material.
-Conversions on the HCal endcap disc thus give electrons (~170 per PU200
-event) that reach the muon endcaps; in reality they would be absorbed in the
-shower.
+Electromagnetic containment: each calorimeter is collapsed onto a few
+material surfaces (one cylinder per barrel; 2 ECal and 3 HCal discs per
+endcap), and Fatras starts secondaries *on* a surface without the rest of its
+material -- so e.g. the e+e- pair of a photon converting on the last HCal
+disc would escape to the muon endcaps (~125 electrons per PU200 event), where
+in reality the shower absorbs it. Both scripts therefore drop electrons,
+positrons and photons created within a slab of at least 10 radiation lengths
+(`--em-containment-x0`, `inf` disables). The thickest single slab in the
+tracker is ~3 X0 and in the solenoid ~7 X0; each calorimeter surface carries
+tens of X0. With absorption and containment, the muon-system hits of
+minimum-bias PU200 events are muons only; muons themselves are unaffected
+(checked with a muon gun: identical with both switched off).

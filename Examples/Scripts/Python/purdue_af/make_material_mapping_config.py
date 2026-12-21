@@ -10,13 +10,11 @@ the current tracking geometry (JsonMaterialWriter output, see
   - carries over every surface ODD maps material onto, matched by surface
     type, bounds and position rather than by geometry ID, with the same
     binning, and
-  - adds the solenoid and the calorimeters: the barrel calorimeters onto
-    the passive layers of the ECalBarrel/HCalBarrel tracking volumes (which
-    need the ODD fork's calo-passive-layers XML and an ACTS whose DD4hep
-    conversion accepts polyhedral passive layers), the endcap calorimeters
-    onto the disc layers of the gap volumes in front of them
-    (HCalBarrel::fGap/sGap for the ECal endcaps, MuonSpectrometer::fGap/sGap
-    for the HCal endcaps).
+  - adds the solenoid and the calorimeters: onto the passive layers of the
+    ECal/HCal barrel and endcap tracking volumes (one cylinder per barrel,
+    several discs per endcap; this needs the ODD fork's calo-passive-layers
+    XML and an ACTS whose DD4hep conversion builds polyhedral passive layers
+    and endcap discs), plus the disc layers of the gap volumes around them.
 
 All layers of those volumes are marked; navigation layers among them are
 never visited by the mapper and simply stay empty. The muon stations' layer
@@ -32,7 +30,7 @@ import json
 import sys
 
 SOLENOID_VOLUME = "Solenoid::Barrel"
-CALO_VOLUME_PREFIXES = ("ECalBarrel::", "HCalBarrel::")
+CALO_VOLUME_PREFIXES = ("ECalBarrel::", "HCalBarrel::", "ECalEndcap::", "HCalEndcap::")
 ENDCAP_GAP_VOLUMES = ("MuonSpectrometer::fGap", "MuonSpectrometer::sGap")
 
 

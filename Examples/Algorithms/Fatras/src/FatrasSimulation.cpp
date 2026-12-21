@@ -164,6 +164,8 @@ struct FatrasSimulationT final : ActsExamples::detail::FatrasSimulation {
     simulation.charged.pathLimit = cfg.pathLimit;
     simulation.neutral.maxStepSize = cfg.maxStepSize;
     simulation.neutral.pathLimit = cfg.pathLimit;
+    simulation.charged.emContainmentMinX0 = cfg.emContainmentMinX0;
+    simulation.neutral.emContainmentMinX0 = cfg.emContainmentMinX0;
   }
   ~FatrasSimulationT() final = default;
 

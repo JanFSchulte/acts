@@ -20,6 +20,7 @@
 #include "ActsExamples/MagneticField/MagneticField.hpp"
 
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -68,6 +69,11 @@ class FatrasSimulation final : public IAlgorithm {
     /// Absorb hadrons after an exponential path in nuclear interaction
     /// lengths (a crude stand-in for nuclear interactions; off by default).
     bool hadronicAbsorption = false;
+    /// Drop electrons, positrons and photons created within a material slab
+    /// at least this many radiation lengths thick, i.e. treat such slabs
+    /// (e.g. a calorimeter collapsed onto one surface) as containing their
+    /// electromagnetic showers. Infinite, i.e. disabled, by default.
+    double emContainmentMinX0 = std::numeric_limits<double>::infinity();
     /// Generate simulation hits on sensitive surfaces.
     bool generateHitsOnSensitive = true;
     /// Generate simulation hits on surfaces with associated material.

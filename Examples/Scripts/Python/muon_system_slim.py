@@ -36,9 +36,9 @@ import tarfile
 
 # ACTS volume IDs of the ODD muon system: -z endcap, barrel, +z endcap.
 # They depend on every volume the tracking geometry builds (adding the
-# calorimeter volumes moved the barrel and +z endcap from 36/37 to 46/47), so
+# calorimeter volumes moved the barrel and +z endcap from 36/37 to 52/53), so
 # the generation scripts call check_muon_volumes() on their geometry first.
-MUON_VOLUMES = {4, 46, 47}
+MUON_VOLUMES = {4, 52, 53}
 # Pythia8 vertex the tau3mu signal is generated at.
 SIGNAL_PV = 1
 
