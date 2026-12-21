@@ -16,6 +16,7 @@
 
 #include <FTFP_BERT.hh>
 #include <FTFP_BERT_ATL.hh>
+#include <G4PhysListFactory.hh>
 #include <G4EmParameters.hh>
 #include <G4HadronicParameters.hh>
 #include <G4HadronicProcessStore.hh>
@@ -121,10 +122,17 @@ void Geant4Manager::registerPhysicsListFactory(
 std::unique_ptr<G4VUserPhysicsList> Geant4Manager::createPhysicsList(
     const std::string& name) const {
   auto it = m_physicsListFactories.find(name);
-  if (it == m_physicsListFactories.end()) {
-    throw std::invalid_argument("name not mapped");
+  if (it != m_physicsListFactories.end()) {
+    return it->second->factorize();
   }
-  return it->second->factorize();
+  // fall back to Geant4's reference physics lists (e.g. FTFP_BERT_HP, with
+  // high-precision neutron transport, or QGSP_BERT_HP)
+  G4PhysListFactory referenceLists;
+  if (referenceLists.IsReferencePhysList(name)) {
+    return std::unique_ptr<G4VUserPhysicsList>(
+        referenceLists.GetReferencePhysList(name));
+  }
+  throw std::invalid_argument("name not mapped: " + name);
 }
 
 const std::unordered_map<std::string,

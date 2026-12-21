@@ -13,10 +13,12 @@ mkdir -p "$STATE"
 # README.md for why each package is here. openmotif: Geant4's libG4interfaces
 # (pulled in by DD4hep's DDG4, i.e. by any Geant4-enabled build) needs
 # libXm.so.4 at runtime, and its CMake config needs Motif to configure.
+# pcre2: libpcre2-16 for the Qt libraries Geant4 pulls in, which the Dask
+# worker image lacks.
 if [ ! -d "$STATE/gccenv" ]; then
     pixi init "$STATE/gccenv"
 fi
-(cd "$STATE/gccenv" && pixi add gxx=13 xorg-libx11 xorg-xorgproto libgl-devel bzip2 zlib libcurl openmotif openmotif-dev)
+(cd "$STATE/gccenv" && pixi add gxx=13 xorg-libx11 xorg-xorgproto libgl-devel bzip2 zlib libcurl openmotif openmotif-dev pcre2)
 
 # daskenv: the client/worker environment for the Dask Gateway cluster.
 # Pinned to match whatever dask/distributed the facility's own base
