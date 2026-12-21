@@ -65,6 +65,9 @@ class FatrasSimulation final : public IAlgorithm {
     bool emEnergyLossRadiation = true;
     /// Simulate electron-positron pair production by photon conversion.
     bool emPhotonConversion = true;
+    /// Absorb hadrons after an exponential path in nuclear interaction
+    /// lengths (a crude stand-in for nuclear interactions; off by default).
+    bool hadronicAbsorption = false;
     /// Generate simulation hits on sensitive surfaces.
     bool generateHitsOnSensitive = true;
     /// Generate simulation hits on surfaces with associated material.

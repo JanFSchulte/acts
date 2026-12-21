@@ -8,6 +8,9 @@
 
 #include "ActsFatras/Physics/StandardInteractions.hpp"
 
+#include <algorithm>
+#include <limits>
+
 ActsFatras::StandardChargedElectroMagneticInteractions
 ActsFatras::makeStandardChargedElectroMagneticInteractions(
     double minimumAbsMomentum) {
@@ -17,6 +20,23 @@ ActsFatras::makeStandardChargedElectroMagneticInteractions(
   pl.get<detail::StandardBetheHeitler>().selectOutputParticle.valMin =
       minimumAbsMomentum;
   pl.get<detail::StandardBetheHeitler>().selectChildParticle.valMin =
+      minimumAbsMomentum;
+  return pl;
+}
+
+ActsFatras::StandardChargedInteractions
+ActsFatras::makeStandardChargedInteractions(double minimumAbsMomentum) {
+  StandardChargedInteractions pl;
+  pl.get<detail::StandardBetheBloch>().selectOutputParticle.valMin =
+      minimumAbsMomentum;
+  pl.get<detail::StandardBetheHeitler>().selectOutputParticle.valMin =
+      minimumAbsMomentum;
+  pl.get<detail::StandardBetheHeitler>().selectChildParticle.valMin =
+      minimumAbsMomentum;
+  // absorption sets p = 0, which must fail the cut even for a zero minimum
+  pl.get<detail::StandardHadronicAbsorption>().selectOutputParticle.valMin =
+      std::max(minimumAbsMomentum, std::numeric_limits<double>::min());
+  pl.get<detail::StandardHadronicAbsorption>().selectChildParticle.valMin =
       minimumAbsMomentum;
   return pl;
 }

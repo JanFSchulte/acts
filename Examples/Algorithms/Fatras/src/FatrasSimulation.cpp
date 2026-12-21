@@ -89,7 +89,7 @@ struct FatrasSimulationT final : ActsExamples::detail::FatrasSimulation {
   // charged particles w/ standard em physics list and selectable hits
   using ChargedSelector = CutPMin;
   using ChargedSimulation = ActsFatras::SingleParticleSimulation<
-      ChargedPropagator, ActsFatras::StandardChargedElectroMagneticInteractions,
+      ChargedPropagator, ActsFatras::StandardChargedInteractions,
       HitSurfaceSelector, ActsFatras::NoDecay>;
 
   // typedefs for neutral particle simulation
@@ -134,8 +134,7 @@ struct FatrasSimulationT final : ActsExamples::detail::FatrasSimulation {
     // minimal p cut on input particles and as is-alive check for interactions
     simulation.selectCharged.valMin = cfg.pMin;
     simulation.selectNeutral.valMin = cfg.pMin;
-    simulation.charged.interactions =
-        makeStandardChargedElectroMagneticInteractions(cfg.pMin);
+    simulation.charged.interactions = makeStandardChargedInteractions(cfg.pMin);
 
     // processes are enabled by default
     if (!cfg.emScattering) {
@@ -149,6 +148,11 @@ struct FatrasSimulationT final : ActsExamples::detail::FatrasSimulation {
     }
     if (!cfg.emPhotonConversion) {
       simulation.neutral.interactions.template disable<PhotonConversion>();
+    }
+    // hadron absorption is opt-in, so existing configurations are unchanged
+    if (!cfg.hadronicAbsorption) {
+      simulation.charged.interactions
+          .template disable<StandardHadronicAbsorption>();
     }
 
     // configure hit surfaces for charged particles

@@ -37,7 +37,8 @@ void addExampleAlgorithms(Context& ctx) {
       ActsExamples::FatrasSimulation, mex, "FatrasSimulation", inputParticles,
       outputParticles, outputSimHits, randomNumbers, trackingGeometry,
       magneticField, pMin, emScattering, emEnergyLossIonisation,
-      emEnergyLossRadiation, emPhotonConversion, generateHitsOnSensitive,
+      emEnergyLossRadiation, emPhotonConversion, hadronicAbsorption,
+      generateHitsOnSensitive,
       generateHitsOnMaterial, generateHitsOnPassive, averageHitsPerParticle);
 
   ACTS_PYTHON_DECLARE_ALGORITHM(ActsExamples::ParticlesPrinter, mex,

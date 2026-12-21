@@ -134,6 +134,14 @@ parser.add_argument(
     action=argparse.BooleanOptionalAction,
 )
 parser.add_argument(
+    "--hadronic-absorption",
+    help="Absorb hadrons in material after an exponential path in nuclear "
+    "interaction lengths; without it Fatras has no nuclear interactions and "
+    "hadrons punch through the calorimeter",
+    default=True,
+    action=argparse.BooleanOptionalAction,
+)
+parser.add_argument(
     "--muon-system-only",
     help="Slim the CSV output to muon-system hits and the particles behind "
     "them, dropping tracker hits and digitization output (see "
@@ -329,6 +337,7 @@ else:
             trackingGeometry,
             field,
             enableInteractions=True,
+            hadronicAbsorption=args.hadronic_absorption,
             outputDirRoot=outputDir if args.output_root else None,
             outputDirCsv=outputDir if args.output_csv else None,
             outputDirObj=outputDir if args.output_obj else None,

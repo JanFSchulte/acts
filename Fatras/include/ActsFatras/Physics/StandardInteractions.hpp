@@ -16,6 +16,7 @@
 #include "ActsFatras/Physics/ElectroMagnetic/BetheHeitler.hpp"
 #include "ActsFatras/Physics/ElectroMagnetic/PhotonConversion.hpp"
 #include "ActsFatras/Physics/ElectroMagnetic/Scattering.hpp"
+#include "ActsFatras/Physics/Hadronic/HadronicAbsorption.hpp"
 #include "ActsFatras/Selectors/KinematicCasts.hpp"
 #include "ActsFatras/Selectors/ParticleSelectors.hpp"
 #include "ActsFatras/Selectors/SelectorHelpers.hpp"
@@ -53,6 +54,13 @@ using StandardBetheHeitler =
 using StandardPhotonConversion =
     PointLikeProcess<PhotonConversion, SelectPhotonLike, SelectPMin,
                      SelectPMin>;
+
+/// Absorb hadrons after an exponential path in nuclear interaction lengths.
+///
+/// The process only arms itself for hadrons; absorption sets the momentum to
+/// zero, which the lower p cut on the output particle turns into a kill.
+using StandardHadronicAbsorption =
+    PointLikeProcess<HadronicAbsorption, EveryParticle, SelectPMin, SelectPMin>;
 }  // namespace detail
 
 /// Standard set of electro-magnetic interactions for charged particles.
@@ -76,6 +84,19 @@ using StandardChargedElectroMagneticInteractions =
 /// @param minimumAbsMomentum lower p cut on output particles
 StandardChargedElectroMagneticInteractions
 makeStandardChargedElectroMagneticInteractions(double minimumAbsMomentum);
+
+/// Standard electro-magnetic interactions for charged particles plus hadron
+/// absorption in material (see HadronicAbsorption).
+using StandardChargedInteractions =
+    InteractionList<detail::StandardScattering, detail::StandardBetheBloch,
+                    detail::StandardBetheHeitler,
+                    detail::StandardHadronicAbsorption>;
+
+/// Construct the standard interactions for charged particles.
+///
+/// @param minimumAbsMomentum lower p cut on output particles
+StandardChargedInteractions makeStandardChargedInteractions(
+    double minimumAbsMomentum);
 
 /// Standard set of electro-magnetic interactions for neutral particles.
 using StandardNeutralElectroMagneticInteractions =

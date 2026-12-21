@@ -189,9 +189,17 @@ $ python3.11 $P/odd_muon_material.py to-root --input $M/map/odd-muon-material-ma
 
 The map in the fork was made this way from 480k geantinos (12 x 40k).
 
-Limitations: Fatras in this ACTS version simulates only electromagnetic
-interactions, so the calorimeter material slows hadrons by ionisation
-(~2 GeV) but does not absorb them as hadronic showers would -- pions above
-a few GeV still reach the muon system. And because each calorimeter is
-collapsed onto a few surfaces, photons converting on the last of them give
-electrons that reach the muon endcaps.
+Hadrons: Fatras has no nuclear interactions, so on its own the calorimeter
+material only slows hadrons by ionisation (~2 GeV) and pions above a few GeV
+reach the muon system. Both generation scripts therefore enable Fatras'
+`HadronicAbsorption` process (`--hadronic-absorption`, on by default): each
+hadron is absorbed after an exponentially distributed path in nuclear
+interaction lengths, without secondaries. With it, no hadrons reach the muon
+system (the barrel calorimeter is ~11 interaction lengths).
+
+Known artifact: each calorimeter is collapsed onto one material surface (the
+HCal endcap onto the disc at |z| = 5326 mm), and Fatras starts the e+e- pair
+of a photon conversion *at* that surface without the rest of its material.
+Conversions on the HCal endcap disc thus give electrons (~170 per PU200
+event) that reach the muon endcaps; in reality they would be absorbed in the
+shower.
