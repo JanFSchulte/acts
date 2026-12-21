@@ -132,7 +132,7 @@ across a Dask Gateway cluster on Kubernetes. Each task runs
    entire job ("Encountered 1 unmasked FPEs").
 
 Output is slimmed for muon-system studies: only hits and measurements in
-the muon-system volumes (4, 36, 37) are kept, with
+the muon-system volumes (4, 46, 47) are kept, with
 `measurement-simhit-map.csv` renumbered to point at the rows of the slimmed
 `measurements.csv`/`hits.csv`; the particle tables keep only particles that
 hit them plus the signal vertex; `cells.csv` and reconstruction are off; and
@@ -161,3 +161,37 @@ once per job rather than per event (~18 MB, ~1 MB gzipped).
 At PU200 this runs at roughly 1.75 s/event (measured on a 4-core worker),
 so size the worker count and `--n-jobs`/`--events-per-job` split to the
 time and compute budget available before launching a full run.
+
+## 6. Regenerating the material map (only after geometry changes)
+
+Fatras only knows the material in the ODD's `data/odd-material-maps.root`.
+The map shipped with the ODD fork covers the tracker, the solenoid and the
+calorimeters (as passive layers in the barrel, discs in the endcap gaps);
+it has to be redone whenever the tracking geometry changes. This needs the
+Geant4-enabled build (`WITH_GEANT4=1 ./build.sh`, into `build-g4/`):
+
+```console
+$ source build-g4/python/setup.sh; source build-g4/thirdparty/OpenDataDetector/this_odd.sh
+$ M=/work/users/$USER/material; P=Examples/Scripts/Python/purdue_af
+$ # 1. dump the tracking geometry and build the mapping config from it
+$ python3.11 $P/odd_muon_material.py dump --output $M
+$ python3.11 $P/make_material_mapping_config.py $M/geometry-map.json \
+      $ODD_PATH/config/odd-material-mapping-config.json $M/mapping-config.json
+$ # 2. record: Geant4 geantinos through the full DD4hep geometry (fast:
+$ #    ~2 min per 40k geantinos; run several seeds in parallel, then hadd)
+$ python3.11 $P/odd_muon_material.py record --events 40 --tracks 1000 --seed 1001 --output $M/rec/part1
+$ hadd $M/geant4_material_tracks.root $M/rec/part*/geant4_material_tracks.root
+$ # 3. map onto the tracking geometry and convert to ROOT for the ODD
+$ python3.11 $P/odd_muon_material.py map --config $M/mapping-config.json --input $M --output $M/map
+$ python3.11 $P/odd_muon_material.py to-root --input $M/map/odd-muon-material-map.json \
+      --output $ODD_PATH/data/odd-material-maps.root
+```
+
+The map in the fork was made this way from 480k geantinos (12 x 40k).
+
+Limitations: Fatras in this ACTS version simulates only electromagnetic
+interactions, so the calorimeter material slows hadrons by ionisation
+(~2 GeV) but does not absorb them as hadronic showers would -- pions above
+a few GeV still reach the muon system. And because each calorimeter is
+collapsed onto a few surfaces, photons converting on the last of them give
+electrons that reach the muon endcaps.

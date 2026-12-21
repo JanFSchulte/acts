@@ -4,14 +4,14 @@
 DD4hep built against Geant4 (true of the LCG releases on CVMFS) makes
 find_package(DD4hep) transitively require Geant4's full visualization stack
 (X11, OpenGL, Qt5, Motif, ...) via Geant4Config.cmake's find_dependency()
-calls -- even though nothing in this build uses Geant4 visualization. X11,
-OpenGL and Qt5 are easy to satisfy (conda-forge packages / already in the
-LCG view), but Motif/OpenMotif has no conda-forge package and nothing else
-provides it here. This script copies the view's lib64/cmake/Geant4
-directory out to a writable location and flips just the one flag that
-drags Motif in, then fixes up the two files whose logic locates the real
-LCG install *relative to their own file location* (true in the view, false
-once copied elsewhere) to point at the real prefix directly instead.
+calls. Those all come from the gccenv pixi environment (Motif as
+openmotif/openmotif-dev) or the LCG view, and are needed for real once the
+Geant4 examples are built: DDG4 links libG4interfaces, which needs
+libXm.so.4 at runtime. What doesn't work is the view's config files
+themselves: several of them locate the real LCG install *relative to their
+own file location* (true in the view, false once copied elsewhere). This
+script copies the view's lib64/cmake/Geant4 directory out to a writable
+location and points those at the real prefix directly instead.
 
 Usage: patch_geant4_cmake.py <lcg_view_dir> <output_dir>
 Then pass -DGeant4_DIR=<output_dir> to ACTS's cmake configure.
@@ -52,8 +52,18 @@ def main() -> None:
 
     replace_or_die(
         out_dir / "Geant4Config.cmake",
-        "set(Geant4_motif_FOUND ON)",
-        "set(Geant4_motif_FOUND OFF)",
+        'get_filename_component(Geant4_INCLUDE_DIR "${_geant4_thisdir}/../../../include/Geant4" ABSOLUTE)',
+        f'set(Geant4_INCLUDE_DIR "{lcg_view}/include/Geant4")',
+    )
+    # DD4hep turns Geant4_CXX_FLAGS into compile options of everything using
+    # Geant4 through it (Geant4::Interface, hence DD4hep::DDG4), and the flag
+    # string ends in -std=c++17 -- which lands after CMake's own
+    # -std=gnu++20 and breaks ACTS's C++20 code. The standard is the
+    # consumer's choice (compile features already require >= 17); drop it.
+    replace_or_die(
+        out_dir / "Geant4Config.cmake",
+        " -ftls-model=global-dynamic -std=c++17\")",
+        " -ftls-model=global-dynamic\")",
     )
 
     # PTLConfig.cmake, PTLTargets.cmake and Geant4LibraryDepends.cmake each

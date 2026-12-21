@@ -29,6 +29,7 @@
 #include <array>
 #include <cmath>
 #include <list>
+#include <numbers>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -37,6 +38,7 @@
 #include "DD4hep/DetType.h"
 #include "DDRec/DetectorData.h"
 #include "TGeoManager.h"
+#include "TGeoPgon.h"
 
 namespace Acts {
 
@@ -407,15 +409,31 @@ std::shared_ptr<const Acts::CylinderVolumeBuilder> Acts::volumeBuilder_dd4hep(
     // get the dimensions of the volume
     TGeoShape* geoShape =
         subDetector.placement().ptr()->GetVolume()->GetShape();
-    TGeoTubeSeg* tube = dynamic_cast<TGeoTubeSeg*>(geoShape);
-    if (tube == nullptr) {
+    double rMin = 0.;
+    double rMax = 0.;
+    double halfZ = 0.;
+    if (auto* tube = dynamic_cast<TGeoTubeSeg*>(geoShape); tube != nullptr) {
+      // get the dimension of TGeo and convert lengths
+      rMin = tube->GetRmin() * UnitConstants::cm - layerEnvelopeR;
+      rMax = tube->GetRmax() * UnitConstants::cm + layerEnvelopeR;
+      halfZ = tube->GetDz() * UnitConstants::cm + layerEnvelopeZ;
+    } else if (auto* pgon = dynamic_cast<TGeoPgon*>(geoShape);
+               pgon != nullptr && pgon->GetNz() == 2 &&
+               pgon->GetRmin(0) == pgon->GetRmin(1) &&
+               pgon->GetRmax(0) == pgon->GetRmax(1)) {
+      // A regular polyhedron of constant cross section, e.g. a calorimeter
+      // barrel: TGeoPgon radii are distances to the flat faces, so the
+      // enclosing cylinder reaches out to the corners at rmax / cos(pi/n).
+      double cornerScale = 1. / std::cos(std::numbers::pi / pgon->GetNedges());
+      rMin = pgon->GetRmin(0) * UnitConstants::cm - layerEnvelopeR;
+      rMax = pgon->GetRmax(0) * cornerScale * UnitConstants::cm + layerEnvelopeR;
+      halfZ = 0.5 * (pgon->GetZ(1) - pgon->GetZ(0)) * UnitConstants::cm +
+              layerEnvelopeZ;
+    } else {
       throw std::logic_error(
-          "Cylinder has wrong shape - needs to be TGeoTubeSeg!");
+          "Cylinder has wrong shape - needs to be TGeoTubeSeg or a regular "
+          "TGeoPgon!");
     }
-    // get the dimension of TGeo and convert lengths
-    double rMin = tube->GetRmin() * UnitConstants::cm - layerEnvelopeR;
-    double rMax = tube->GetRmax() * UnitConstants::cm + layerEnvelopeR;
-    double halfZ = tube->GetDz() * UnitConstants::cm + layerEnvelopeZ;
     ACTS_VERBOSE(
         "Extracting cylindrical volume bounds ( rmin / rmax / "
         "halfZ )=  ( "
@@ -598,7 +616,10 @@ void Acts::collectSubDetectors_dd4hep(
       }
     }
 
-    if (type.is(dd4hep::DetType::TRACKER) || type.is(dd4hep::DetType::MUON)) {
+    // Passive layers (e.g. calorimeter barrels carrying mapped material) are
+    // collected whatever their detector type flags say.
+    if (type.is(dd4hep::DetType::TRACKER) || type.is(dd4hep::DetType::MUON) ||
+        getParamOr<bool>("passive_layer", childDetElement, false)) {
       subdetectors.push_back(childDetElement);
     }
     collectSubDetectors_dd4hep(childDetElement, subdetectors, logger);

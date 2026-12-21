@@ -35,13 +35,14 @@ def runMaterialRecording(
     tracksPerEvent=10000,
     s=None,
     etaRange=(-4, 4),
+    seed=228,
 ):
     global _material_recording_executed
     if _material_recording_executed:
         warnings.warn("Material recording already ran in this process. Expect crashes")
     _material_recording_executed = True
 
-    rnd = RandomNumbers(seed=228)
+    rnd = RandomNumbers(seed=seed)
 
     evGen = EventGenerator(
         level=acts.logging.INFO,

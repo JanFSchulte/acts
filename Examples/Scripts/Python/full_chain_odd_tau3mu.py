@@ -185,7 +185,7 @@ oddDigiConfig = (
     args.digi_config
     if args.digi_config
     # The ODD tracker smearing config plus Gaussian smearing of the
-    # muon-system drift tubes (volumes 4, 36, 37).
+    # muon-system drift tubes (volumes 4, 46, 47).
     else actsDir / "Examples/Configs/odd-muon-digi-smearing-config.json"
 )
 
@@ -194,6 +194,10 @@ oddMaterialDeco = acts.IMaterialDecorator.fromFile(oddMaterialMap)
 
 detector = getOpenDataDetector(odd_dir=geoDir, materialDecorator=oddMaterialDeco)
 trackingGeometry = detector.trackingGeometry()
+if args.muon_system_only:
+    from muon_system_slim import check_muon_volumes
+
+    check_muon_volumes(trackingGeometry)
 decorators = detector.contextDecorators()
 field = acts.ConstantBField(acts.Vector3(0.0, 0.0, 2.0 * u.T))
 rnd = acts.examples.RandomNumbers(seed=args.rs)

@@ -38,6 +38,7 @@ def runMaterialMapping(
     readCachedSurfaceInformation=False,
     mappingStep=1,
     s=None,
+    writeMappedTracks=True,
 ):
     s = s or Sequencer(numThreads=1)
 
@@ -116,6 +117,9 @@ def runMaterialMapping(
     mmAlgCfg.materialWriters = [jmw]
 
     s.addAlgorithm(MaterialMapping(level=acts.logging.INFO, config=mmAlgCfg))
+
+    if not writeMappedTracks:
+        return s
 
     s.addWriter(
         RootMaterialTrackWriter(

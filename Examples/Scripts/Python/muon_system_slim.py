@@ -35,7 +35,10 @@ import sys
 import tarfile
 
 # ACTS volume IDs of the ODD muon system: -z endcap, barrel, +z endcap.
-MUON_VOLUMES = {4, 36, 37}
+# They depend on every volume the tracking geometry builds (adding the
+# calorimeter volumes moved the barrel and +z endcap from 36/37 to 46/47), so
+# the generation scripts call check_muon_volumes() on their geometry first.
+MUON_VOLUMES = {4, 46, 47}
 # Pythia8 vertex the tau3mu signal is generated at.
 SIGNAL_PV = 1
 
@@ -55,6 +58,30 @@ PARTICLE_SUFFIXES = ("-particles.csv", "-particles_simulated.csv")
 SIMULATED_SUFFIX = "-particles_simulated.csv"
 # hits.csv and particles*.csv both start with these five columns.
 N_KEY_COLUMNS = 5
+
+
+def check_muon_volumes(tracking_geometry):
+    """Fail unless the drift-tube volumes of tracking_geometry are MUON_VOLUMES.
+
+    The muon tubes are the only sensitive cylinder surfaces in ODD, so the set
+    of volumes holding them identifies the muon system without relying on
+    volume numbering.
+    """
+    found = set()
+
+    def visit(surface):
+        gid = surface.geometryId
+        if gid.sensitive > 0 and type(surface).__name__ == "CylinderSurface":
+            found.add(gid.volume)
+
+    tracking_geometry.visitSurfaces(visit)
+    if found != MUON_VOLUMES:
+        raise RuntimeError(
+            f"muon_system_slim.MUON_VOLUMES is {sorted(MUON_VOLUMES)} but the "
+            f"drift tubes of this geometry are in volumes {sorted(found)}; "
+            "update MUON_VOLUMES and the muon entries of the digitization "
+            "config to match"
+        )
 
 
 def event_of(name):

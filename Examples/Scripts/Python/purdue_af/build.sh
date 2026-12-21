@@ -2,12 +2,21 @@
 # Configure and build ACTS (Fatras + ODD + DD4hep + Pythia8 + Python
 # bindings) on a Purdue Analysis Facility session. Run setup_env.sh once
 # first. See README.md for why each step below is needed.
+#
+# WITH_GEANT4=1 builds into build-g4/ instead, with the Geant4 examples
+# (material recording, Geant4 simulation) enabled.
 set -ex
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../../../.." && pwd)"
 STATE="$ROOT/.purdue-af"
-BUILD="$ROOT/build"
+if [ "${WITH_GEANT4:-0}" = 1 ]; then
+    BUILD="$ROOT/build-g4"
+    GEANT4_FLAG=ON
+else
+    BUILD="$ROOT/build"
+    GEANT4_FLAG=OFF
+fi
 LCG_VIEW=/cvmfs/sft.cern.ch/lcg/views/LCG_107/x86_64-el8-gcc11-opt
 
 export CCACHE_DIR="${CCACHE_DIR:-$STATE/ccache}"
@@ -85,6 +94,7 @@ cmake -B "$BUILD" -S "$ROOT" -GNinja \
     -DACTS_BUILD_EXAMPLES_PYTHON_BINDINGS=ON \
     -DACTS_BUILD_EXAMPLES_ROOT=ON \
     -DACTS_BUILD_EXAMPLES_PYTHIA8=ON \
+    -DACTS_BUILD_EXAMPLES_GEANT4="$GEANT4_FLAG" \
     -DACTS_BUILD_PLUGIN_JSON=ON \
     -DACTS_BUILD_UNITTESTS=OFF \
     -DACTS_BUILD_INTEGRATIONTESTS=OFF \
