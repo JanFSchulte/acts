@@ -11,6 +11,7 @@
 #include "Acts/Definitions/Algebra.hpp"
 #include "Acts/Definitions/Units.hpp"
 #include "Acts/MagneticField/MagneticFieldContext.hpp"
+#include "Acts/MagneticField/MagneticFieldError.hpp"
 #include "Acts/MagneticField/MagneticFieldProvider.hpp"
 #include "ActsExamples/Geant4/AlgebraConverters.hpp"
 
@@ -37,7 +38,12 @@ void MagneticFieldWrapper::GetFieldValue(const G4double Point[4],
        convertLength * Point[2]},
       bCache);
   if (!fieldRes.ok()) {
-    ACTS_ERROR("Field lookup error: " << fieldRes.error());
+    // A field map covers a finite region, while Geant4 tracks particles out
+    // to the world boundary (e.g. through a cavern): no field outside it.
+    Bfield[0] = Bfield[1] = Bfield[2] = 0.;
+    if (fieldRes.error() != Acts::MagneticFieldError::OutOfBounds) {
+      ACTS_ERROR("Field lookup error: " << fieldRes.error());
+    }
     return;
   }
   // Get the field now

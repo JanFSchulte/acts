@@ -178,6 +178,13 @@ parser.add_argument(
     action=argparse.BooleanOptionalAction,
 )
 
+parser.add_argument(
+    "--bfield",
+    choices=["map", "constant"],
+    default="map",
+    help="ODD field map with the iron return (odd_bfield_map.py, default) or "
+    "the old uniform 2 T",
+)
 args = parser.parse_args()
 if args.reco is None:
     args.reco = not args.muon_system_only
@@ -215,7 +222,9 @@ if args.muon_system_only:
 
     check_muon_volumes(trackingGeometry)
 decorators = detector.contextDecorators()
-field = acts.ConstantBField(acts.Vector3(0.0, 0.0, 2.0 * u.T))
+from odd_bfield_map import odd_field
+
+field = odd_field(geoDir, args.bfield)
 rnd = acts.examples.RandomNumbers(seed=args.rs)
 
 s = acts.examples.Sequencer(

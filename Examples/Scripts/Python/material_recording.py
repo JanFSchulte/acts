@@ -36,6 +36,7 @@ def runMaterialRecording(
     s=None,
     etaRange=(-4, 4),
     seed=228,
+    excludeMaterials=None,
 ):
     global _material_recording_executed
     if _material_recording_executed:
@@ -85,6 +86,7 @@ def runMaterialRecording(
         randomNumbers=rnd,
         inputParticles=hepmc3Converter.config.outputParticles,
         outputMaterialTracks="material-tracks",
+        **({} if excludeMaterials is None else {"excludeMaterials": excludeMaterials}),
     )
 
     s.addAlgorithm(g4Alg)

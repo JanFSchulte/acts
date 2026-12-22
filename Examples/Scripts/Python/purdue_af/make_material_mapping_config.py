@@ -16,12 +16,17 @@ the current tracking geometry (JsonMaterialWriter output, see
     XML and an ACTS whose DD4hep conversion builds polyhedral passive layers
     and endcap discs), plus the disc layers of the gap volumes around them.
 
+  - adds the approach surfaces of the muon stations (inner/outer cylinder of
+    each barrel station, the discs in front of and behind each endcap
+    layer), which carry the iron return yoke between the stations and the
+    chambers' own material.
+
 All layers of those volumes are marked; navigation layers among them are
-never visited by the mapper and simply stay empty. The muon stations' layer
-surfaces are deliberately *not* mapping targets: the mapper gives each
-material step to the nearest target surface, so the chambers' own (thin)
-material is folded into the calorimeter surfaces in front of them rather than
-calorimeter material ending up behind a station's first hits.
+never visited by the mapper and simply stay empty. The mapper gives each
+material step to the nearest target surface; with targets on both sides of
+every station, yoke iron lands between the stations it sits between, and
+calorimeter material stays in front of the first station (the stations'
+layer surfaces themselves are not targets).
 
 Usage:
     make_material_mapping_config.py <geometry-map.json> <odd-material-mapping-config.json> <output.json>
@@ -32,6 +37,10 @@ import sys
 SOLENOID_VOLUME = "Solenoid::Barrel"
 CALO_VOLUME_PREFIXES = ("ECalBarrel::", "HCalBarrel::", "ECalEndcap::", "HCalEndcap::")
 ENDCAP_GAP_VOLUMES = ("MuonSpectrometer::fGap", "MuonSpectrometer::sGap")
+MUON_VOLUMES = ("MuonSpectrometer::Barrel", "MuonSpectrometer::NegativeEndcap",
+                "MuonSpectrometer::PositiveEndcap")
+# the chambers sit in 16 phi sectors (10 in the outer endcap layers)
+MUON_PHI_BINS = 32
 
 
 def kind(entry):
@@ -110,16 +119,22 @@ def main():
         worst = max(worst, best[0])
         selected[best[1]["value"]["geo_id"]] = (best[1], mat, "odd")
 
-    # 2. solenoid, calorimeter regions and muon stations
+    # 2. solenoid, calorimeter regions and muon-station approach surfaces
     for s in surfaces:
         name = names.get(s["volume"], "")
         v = s["value"]
         b = v["bounds"]["values"]
         k = kind(s)
-        if k not in ("layer", "boundary"):
-            continue
         gid = v["geo_id"]
         if gid in selected:
+            continue
+        if name in MUON_VOLUMES and k == "approach":
+            if v["type"] == "CylinderSurface":
+                selected[gid] = (s, proto(binning(MUON_PHI_BINS, "AxisZ", 144, -b[1], b[1])), "muon station")
+            elif v["type"] == "DiscSurface":
+                selected[gid] = (s, proto(binning(MUON_PHI_BINS, "AxisR", 60, b[0], b[1])), "muon station")
+            continue
+        if k not in ("layer", "boundary"):
             continue
         if name == SOLENOID_VOLUME and k == "layer" and v["type"] == "CylinderSurface":
             # thin cylinder: fine z binning, no phi structure

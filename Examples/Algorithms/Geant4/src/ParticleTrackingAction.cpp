@@ -81,20 +81,27 @@ void ParticleTrackingAction::PostUserTrackingAction(const G4Track* aTrack) {
   auto hasHits = eventStore().particleHitCount.contains(barcode) &&
                  eventStore().particleHitCount.at(barcode) > 0;
 
+  // A track's initial state is only needed here, once it has finished.
+  // Dropping it keeps memory bounded by the kept particles rather than by
+  // every track of the event (~10^7 in showers absorbed near the detector);
+  // particle ID collisions are then only detected among kept particles.
+  auto particleIt = eventStore().particlesInitial.find(barcode);
   if (!m_cfg.keepParticlesWithoutHits && !hasHits) {
-    [[maybe_unused]] auto n = eventStore().particlesSimulated.erase(
+    eventStore().particlesSimulated.erase(
         SimParticle(barcode, Acts::PdgParticle::eInvalid));
-    assert(n == 1);
+    if (particleIt != eventStore().particlesInitial.end()) {
+      eventStore().particlesInitial.erase(particleIt);
+    }
     return;
   }
 
-  auto particleIt = eventStore().particlesInitial.find(barcode);
   if (particleIt == eventStore().particlesInitial.end()) {
     ACTS_WARNING("Particle ID " << barcode
                                 << " not found in initial particles");
     return;
   }
   SimParticle particle = *particleIt;
+  eventStore().particlesInitial.erase(particleIt);
   particle.finalState() = convert(*aTrack, barcode);
 
   auto [it, success] = eventStore().particlesSimulated.insert(particle);

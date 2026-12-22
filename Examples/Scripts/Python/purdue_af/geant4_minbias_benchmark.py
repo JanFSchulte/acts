@@ -15,6 +15,7 @@ the muon system (particle types, times).
 import argparse
 import pathlib
 import resource
+import sys
 import time
 
 import acts
@@ -27,6 +28,10 @@ from acts.examples.simulation import (
     addPythia8,
 )
 
+# odd_bfield_map.py lives one directory up
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from odd_bfield_map import odd_field  # noqa: E402
+
 u = acts.UnitConstants
 
 
@@ -38,13 +43,18 @@ def main():
     ap.add_argument("--kill-after-ns", type=float, default=1000.0)
     ap.add_argument("--sensitive", nargs="+", default=["ArCO2"],
                     help="materials whose volumes record hits (ArCO2: muon tubes)")
+    ap.add_argument("--bfield", choices=["map", "constant"], default="map",
+                    help="ODD field map with the iron return (default) or uniform 2 T")
+    ap.add_argument("--record-neutrals", action="store_true",
+                    help="also record neutral particles (n, gamma) crossing the tubes, for flux studies")
     ap.add_argument("--output", type=pathlib.Path, required=True)
     args = ap.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
 
-    detector = getOpenDataDetector(odd_dir=getOpenDataDetectorDirectory())
+    odd_dir = getOpenDataDetectorDirectory()
+    detector = getOpenDataDetector(odd_dir=odd_dir)
     trackingGeometry = detector.trackingGeometry()
-    field = acts.ConstantBField(acts.Vector3(0.0, 0.0, 2.0 * u.T))
+    field = odd_field(odd_dir, args.bfield)
     rnd = acts.examples.RandomNumbers(seed=args.seed)
 
     s = acts.examples.Sequencer(events=args.events, numThreads=1,
@@ -80,6 +90,7 @@ def main():
         # the ~1e5-1e6 shower particles per collision without hits are not
         # needed for the hit library
         keepParticlesWithoutHits=False,
+        recordHitsOfNeutrals=args.record_neutrals,
         killAfterTime=args.kill_after_ns * u.ns,
         outputDirCsv=str(args.output),
     )

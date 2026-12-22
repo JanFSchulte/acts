@@ -75,6 +75,9 @@ def record(args):
         s=s,
         etaRange=(-args.eta, args.eta),
         seed=args.seed,
+        # The cavern lies outside the tracking geometry; the mapper would
+        # fold its concrete onto the outermost muon surfaces.
+        excludeMaterials=["Air", "Vacuum", "Concrete"],
     ).run()
 
 
