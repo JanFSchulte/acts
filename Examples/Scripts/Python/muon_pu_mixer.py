@@ -21,6 +21,10 @@ identical backgrounds:
   4. Noise: random hits at the rate measured in CMS ZeroBias data for the
      DT chambers, uniform in time, plus a fixed hot-tube map.
 
+With --calibration, each pileup contribution is kept with a per-tube
+probability that brings the pileup hit rate of the tube's region to the CMS
+rate (muon_bkg_calibration.py); signal and noise are not affected.
+
 The ODD tubes are digitized like CMS drift tubes: each contribution arrives
 at hit time + distance of closest approach to the wire / drift velocity
 (by default chosen per tube so the full radius drifts in the CMS DT time,
@@ -279,6 +283,14 @@ class Mixer:
         self.k_max = int(np.ceil(self.arr_hi / BX_NS))
         self.keep_tube = tube_mask(args, tubes)
         self.noise_rate = noise_rates(args, tubes, self.keep_tube)   # Hz per tube
+        # per-tube probability to keep a pileup contribution
+        # (muon_bkg_calibration.py keep), 1 without calibration
+        self.pu_keep = np.ones(tubes.n)
+        if args.calibration:
+            c = np.load(args.calibration)
+            if not np.array_equal(c["geometry_id"], tubes.geometry_id):
+                raise ValueError(f"{args.calibration} was made for a different geometry")
+            self.pu_keep = c["keep"].astype(np.float64)
 
     # contributions: dict of arrays tube, arrival, dca, phi, z, edep, pdg,
     # source, bx, hit_row (row in the signal hits.csv, -1 otherwise)
@@ -333,10 +345,13 @@ class Mixer:
         for key in ("tube", "dca", "phi", "z", "edep", "pdg", "source", "bx", "hit_row"):
             c[key] = np.concatenate([p[key] for p in parts])
         c["arrival"] = np.concatenate([p["arrival"] for p in parts]).astype(np.float64)
-        # efficiency and threshold act on each contribution; noise is kept
+        # efficiency and threshold act on each contribution, the background
+        # calibration on pileup contributions; noise is kept
+        pileup = (c["source"] == PROMPT) | (c["source"] == SLOW)
         keep = self.keep_tube[c["tube"]] & (
             (c["source"] == NOISE)
-            | ((rng.random(len(c["tube"])) < a.efficiency) & (c["edep"] >= a.edep_threshold_kev * 1e-6)))
+            | ((rng.random(len(c["tube"])) < a.efficiency) & (c["edep"] >= a.edep_threshold_kev * 1e-6)
+               & (~pileup | (rng.random(len(c["tube"])) < self.pu_keep[c["tube"]]))))
         keep &= (c["arrival"] >= self.arr_lo) & (c["arrival"] < self.arr_hi)
         c = {k: v[keep] for k, v in c.items()}
         order = np.lexsort((c["arrival"], c["tube"]))
@@ -595,7 +610,9 @@ def main():
     m.add_argument("--tdc-sigma-ns", type=float, default=3.0)
     m.add_argument("--efficiency", type=float, default=0.98, help="per contribution")
     m.add_argument("--edep-threshold-kev", type=float, default=0.0)
-    m.add_argument("--max-abs-eta", type=float, default=None, help="mask tubes beyond this |eta|")
+    m.add_argument("--max-abs-eta", type=float, default=None,
+                   help="mask tubes beyond this |eta| (CMS coverage: 2.8)")
+    m.add_argument("--calibration", help="per-tube pileup keep fractions from muon_bkg_calibration.py keep")
     m.add_argument("--noise-hz", type=float, default=CMS_DT_NOISE_HZ, help="per tube")
     m.add_argument("--noise-scale-length", action="store_true",
                    help="scale --noise-hz with tube length relative to the 234.8 cm CMS DT cell")
