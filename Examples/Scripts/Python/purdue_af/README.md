@@ -209,3 +209,51 @@ tracker is ~3 X0 and in the solenoid ~7 X0; each calorimeter surface carries
 tens of X0. With absorption and containment, the muon-system hits of
 minimum-bias PU200 events are muons only; muons themselves are unaffected
 (checked with a muon gun: identical with both switched off).
+
+## 7. Realistic pileup background: Geant4 library, mixing, calibration
+
+Fatras pileup has no slow neutrons, no photon background and no albedo, so
+the muon-system background for the tau3mu trigger studies is built from full
+Geant4 instead and mixed into events afterwards. The pieces:
+
+- **Geometry** (ODD fork, branch `tau3mu_muon_system`): a CMS-like iron
+  return yoke between the muon stations, endcap iron discs, an HF-like
+  absorber behind the endcaps with YE4-like and borated-polyethylene
+  shielding, forward shielding and a concrete cavern (`ODDShielding`), plus
+  `data/odd-bfield-map.txt`, the solenoid field with its iron return, from
+  `../odd_bfield_map.py`. The generation scripts use the map by default
+  (`--bfield constant` for the old uniform 2 T).
+- **Hit library**: 50k single minimum-bias collisions through Geant4
+  (`QGSP_BERT_HP`, tracked to 1 ms, muon-tube hits only), made with
+  `geant4_minbias_benchmark.py` by `background/run_library.py` /
+  `background/run_library_job.sh` on Dask (8 GiB one-core workers, ~50 s
+  and ~4 GB per collision), then converted with
+  `../muon_pu_mixer.py convert`.
+- **Signal**: tau3mu events with pileup 0 (`background/run_signal_v5.py`),
+  since the mixer supplies all pileup.
+- **Mixing and digitization** (`../muon_pu_mixer.py mix`): Poisson(200)
+  library collisions per BX over all BXs that reach the readout window,
+  slow hits as a pooled Poisson component, CMS-DT-like drift times, dead
+  time, efficiency and noise (CMS ZeroBias rates), tubes beyond |eta| = 2.8
+  masked. Writes the usual production files plus `tubedigis.csv` (digi
+  time, drift radius, source: 0 signal / 1 prompt pileup / 2 slow pileup /
+  3 noise, BX, PDG).
+- **Calibration** (`../muon_bkg_calibration.py`): even with the yoke and
+  shielding, ODD's Geant4 fluxes stay above CMS (neutrons 2-50x, photons
+  2-500x vs. the CMS Phase-2 muon TDR, CMS-TDR-016), and its thick tubes
+  turn flux into more hits than CMS chambers. Each pileup contribution is
+  therefore kept with a per-region probability that brings the background
+  hit rate to CMS's: DT ZeroBias data per station and wheel in the barrel,
+  CSC ZeroBias station averages shaped in |eta| like the TDR photon flux in
+  the endcap. Mixed PU200 events reproduce the targets to 0.7-1.3 in every
+  region. Signal and noise are not thinned.
+
+`background/mix_training_task.sh` mixes one signal file or 1000 pure-pileup
+events (`xargs -P 8 -L 1` over a task list). The scripts in `background/`
+hard-code the paths of the production they were used for; adjust them for
+another account.
+
+Datasets made this way (under `/depot/cms/users/schul105/`):
+`tau3mu_bkg_library_v5` (+ `_npz`, with the calibration), `tau3mu_signal_v5`,
+and the mixed training samples `tau3mu_mixed_v5/{signal,minbias}`
+(35.5k signal, 50k background events at PU200).
