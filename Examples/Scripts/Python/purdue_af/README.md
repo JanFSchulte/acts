@@ -18,13 +18,29 @@ Dask/Kubernetes workers used in the production step further down.
 ```console
 $ mkdir -p /work/users/$USER
 $ cd /work/users/$USER
-$ git clone --branch tau3mu_muon_system https://github.com/acts-project/acts acts_tau3mu
+$ git clone --branch tau3mu_muon_system https://github.com/JanFSchulte/acts acts_tau3mu
 $ cd acts_tau3mu
 $ git submodule update --init --recursive
 ```
 
 Everything from here on assumes your current directory is this checkout,
 i.e. `/work/users/$USER/acts_tau3mu`.
+
+To update an existing checkout, pull, update the ODD submodule (the
+detector geometry: XML *and* the C++ DD4hep plugin that builds it) and
+rebuild (section 3; also `WITH_GEANT4=1` if you use the Geant4 build):
+
+```console
+$ git pull
+$ git submodule update --init --recursive
+$ Examples/Scripts/Python/purdue_af/build.sh
+```
+
+Skipping the rebuild leaves new geometry XML with an old plugin library;
+DD4hep then stops with e.g. `No factory with name create(oddshielding) for
+type oddshielding is found`. `grep ODDShielding
+build/thirdparty/OpenDataDetector/factory/libOpenDataDetector.components`
+shows whether the plugin is current.
 
 ## 2. One-time environment setup
 
